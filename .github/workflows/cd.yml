@@ -5,7 +5,7 @@ on:
     branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
-  workflow_dispatch:   # lets you manually trigger a run from the GitHub Actions tab
+  workflow_dispatch:
 
 jobs:
   test:
@@ -31,7 +31,17 @@ jobs:
           -Dheadless=true
           -Dtest.email=${{ secrets.TEST_EMAIL }}
           -Dtest.password=${{ secrets.TEST_PASSWORD }}
-        continue-on-error: true   # so the report still uploads even if some tests fail
+        continue-on-error: true
+
+      - name: List generated files (debug)
+        if: always()
+        run: |
+          echo "---- Contents of project root ----"
+          ls -la
+          echo "---- Looking for test-output ----"
+          find . -iname "test-output" -type d
+          echo "---- Looking for surefire-reports ----"
+          find . -iname "surefire-reports" -type d
 
       - name: Upload TestNG HTML report
         if: always()
@@ -39,6 +49,15 @@ jobs:
         with:
           name: testng-report
           path: test-output/
+          if-no-files-found: warn
+
+      - name: Upload Surefire reports (fallback)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: warn
 
       - name: Upload failure screenshots
         if: always()
@@ -47,12 +66,3 @@ jobs:
           name: failure-screenshots
           path: screenshots/
           if-no-files-found: ignore
-
-      - name: Publish test summary
-        if: always()
-        uses: dorny/test-reporter@v1
-        with:
-          name: TestNG Results
-          path: 'test-output/testng-results.xml'
-          reporter: java-testng
-          fail-on-error: false
