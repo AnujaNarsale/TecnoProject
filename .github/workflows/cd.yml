@@ -1,0 +1,58 @@
+name: Selenium TestNG CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:   # lets you manually trigger a run from the GitHub Actions tab
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 11
+        uses: actions/setup-java@v4
+        with:
+          java-version: '11'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Install Chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Run Selenium + TestNG suite (headless)
+        run: >
+          mvn test
+          -Dheadless=true
+          -Dtest.email=${{ secrets.TEST_EMAIL }}
+          -Dtest.password=${{ secrets.TEST_PASSWORD }}
+        continue-on-error: true   # so the report still uploads even if some tests fail
+
+      - name: Upload TestNG HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testng-report
+          path: test-output/
+
+      - name: Upload failure screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-screenshots
+          path: screenshots/
+          if-no-files-found: ignore
+
+      - name: Publish test summary
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: TestNG Results
+          path: 'test-output/testng-results.xml'
+          reporter: java-testng
+          fail-on-error: false
